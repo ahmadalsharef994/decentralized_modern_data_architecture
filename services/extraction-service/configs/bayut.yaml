@@ -1,0 +1,53 @@
+# Sample extraction configuration for Bayut
+name: Bayut Real Estate
+id: bayut
+type: website
+
+# Base URL for the site
+base_url: https://www.bayut.com
+
+# Extraction settings
+settings:
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36"
+  delay: 2  # seconds between requests
+  timeout: 30  # request timeout in seconds
+  retries: 3  # max retry attempts
+
+# Available parameters for this source
+parameters:
+  - name: region
+    required: true
+    default: "dubai"
+    description: "Region to search for properties"
+    
+  - name: property_type
+    required: false
+    default: "apartment"
+    description: "Type of property (apartment, villa, etc.)"
+    
+  - name: min_price
+    required: false
+    description: "Minimum price"
+    
+  - name: max_price
+    required: false
+    description: "Maximum price"
+
+# Extraction rules
+selectors:
+  listing_page:
+    listings: "article.ca2f5674e"
+    next_page: "a[title='Next']"
+    
+  property_detail:
+    title: "h1.fcca24e0e"
+    price: "span._105b10549"
+    location: "div._1f0f1758e"
+    description: "span._2a806e1e5"
+    amenities: "span._005a682a7"
+    bedrooms: "span[aria-label*='bedroom']"
+    bathrooms: "span[aria-label*='bath']"
+    area: "span[aria-label*='sqft']"
+    images: "div._219b7e0a5 img"
+    agent_name: "span._55e4cba0a"
+    agent_company: "span._571254c52"

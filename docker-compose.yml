@@ -1,0 +1,131 @@
+version: '3.8'
+
+services:
+  # Stateless
+  configuration-service:
+    build:
+      context: ./services/configuration-service
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./services/configuration-service:/app
+      - ./services/configuration-service/configs:/app/configs
+    environment:
+      - ENV=development
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  transformation-service:
+    build:
+      context: ./services/transformation-service
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./services/transformation-service:/app
+    environment:
+      - ENV=development
+      - EXTRACTION_SERVICE_URL=http://extraction-service:8000
+      - STORAGE_SERVICE_URL=http://storage-service:8003
+    depends_on:
+      - extraction-service
+      - storage-service
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Stateful
+  extraction-service:
+    build:
+      context: ./services/extraction-service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./services/extraction-service:/app
+    environment:
+      - ENV=development
+      - CONFIGURATION_SERVICE_URL=http://configuration-service:8001
+    depends_on:
+      - configuration-service
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  storage-service:
+    build:
+      context: ./services/storage-service
+    ports:
+      - "8003:8003"
+    volumes:
+      - ./services/storage-service:/app
+      - storage_data:/var/lib/storage
+    environment:
+      - ENV=development
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  workflow-service:
+    build:
+      context: ./services/workflow-service
+    ports:
+      - "8004:8004"
+    volumes:
+      - ./services/workflow-service:/app
+      - workflow_data:/var/lib/workflow
+    environment:
+      - ENV=development
+      - CONFIGURATION_SERVICE_URL=http://configuration-service:8001
+      - EXTRACTION_SERVICE_URL=http://extraction-service:8000
+      - TRANSFORMATION_SERVICE_URL=http://transformation-service:8002
+      - STORAGE_SERVICE_URL=http://storage-service:8003
+      - SEARCH_SERVICE_URL=http://search-service:8005
+    depends_on:
+      - configuration-service
+      - extraction-service
+      - transformation-service
+      - storage-service
+      - search-service
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  search-service:
+    build:
+      context: ./services/search-service
+    ports:
+      - "8005:8005"
+    volumes:
+      - ./services/search-service:/app
+      - search_data:/var/lib/search
+    environment:
+      - ENV=development
+      - STORAGE_SERVICE_URL=http://storage-service:8003
+    depends_on:
+      - storage-service
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  storage_data:
+  workflow_data:
+  search_data:

@@ -1,0 +1,15 @@
+name: bayut
+version: v1
+type: website
+base_url: https://www.bayut.com
+parameters:
+  - name: region
+    required: true
+    default: dubai
+selectors:
+  listing_page:
+    listings: "article.ca2f5674e"
+    next_page: "a[title='Next']"
+  property_detail:
+    title: "h1.fcca24e0e"
+    price: "span._105b10549"
