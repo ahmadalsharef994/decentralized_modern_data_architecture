@@ -1,111 +1,138 @@
 # Decentralized Data Extraction System
 
-This project implements a modern, decentralized approach to data extraction, transformation, and storage. Built with microservices architecture, it utilizes Apache Spark, FastAPI, and is deployed on AWS infrastructure using Terraform.
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.11+-blue?logo=python" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-microservices-green?logo=fastapi" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Apache%20Spark-transformation-orange?logo=apachespark" alt="Spark">
+  <img src="https://img.shields.io/badge/Apache%20Airflow-orchestration-blue?logo=apacheairflow" alt="Airflow">
+  <img src="https://img.shields.io/badge/AWS-ECS%20%7C%20S3%20%7C%20OpenSearch-orange?logo=amazonaws" alt="AWS">
+  <img src="https://img.shields.io/badge/Terraform-IaC-purple?logo=terraform" alt="Terraform">
+  <img src="https://img.shields.io/badge/docker-compose-blue?logo=docker" alt="Docker">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
+</p>
 
-## Architecture Overview
+A modern, **decentralized data extraction architecture** built with microservices — each service independently scalable, independently deployable. Covers the full pipeline from extraction through transformation, semantic search, and storage, with both local Docker Compose and production AWS (ECS + Terraform) deployment.
 
-The system consists of the following microservices:
+---
 
-### Stateless Services
-1. **Configuration Service** - Manages extraction configurations and settings (stateless)
-2. **Transformation Service** - Handles data normalization and enrichment using Apache Spark (stateless)
+## 🏗️ Architecture
 
-### Stateful Services
-3. **Extraction Service** - Responsible for data collection from various sources (stateful - maintains job state)
-4. **Storage Service** - Manages persistence across data warehouse and data lake patterns (stateful - maintains data)
-5. **Workflow Service** - Coordinates job scheduling and process flows using Apache Airflow (stateful - maintains workflow state)
-6. **Search Service** - Provides semantic search capabilities across extracted data (stateful - maintains indices)
+```mermaid
+flowchart TD
+    subgraph Triggers
+        API["🌐 REST API\n(start job)"]
+        CRON["⏰ Airflow CRON\n(scheduled)"]
+        EVT["⚡ EventBridge\n(event-driven)"]
+    end
 
-## Infrastructure
+    API & CRON & EVT --> WF["Workflow Service\n(Airflow orchestration)"]
 
-- AWS ECS with EC2 for container orchestration
-- AWS Lambda for event-driven functions
-- S3 for configuration storage and data lake implementation
-- Amazon OpenSearch Service for search capabilities
-- Amazon RDS PostgreSQL for relational data needs
-- AWS Glue for ETL jobs
-- AWS EventBridge for service communication
+    WF --> CFG["Configuration Service\n(YAML configs from S3)\n🔵 Stateless"]
+    WF --> EXT["Extraction Service\n(data collection)\n🟠 Stateful"]
 
-## How it works (end-to-end)
+    CFG --> EXT
+    EXT -->|"raw data"| TRF["Transformation Service\n(Apache Spark)\n🔵 Stateless"]
+    TRF -->|"canonical schema"| STR["Storage Service\n🟠 Stateful"]
 
-1) A workflow is created (extract → transform → store). The Workflow Service kicks off the process.
-2) The Extraction Service reads the YAML config and pulls data from the source; raw data is saved (S3 in prod, mocked now).
-3) The Transformation Service processes raw data into canonical schemas.
-4) The Storage Service routes data to the right backend (OpenSearch/S3/Postgres) and emits indexing events.
-5) The Search Service indexes documents for semantic and filtered search.
-6) Status is tracked by the Workflow Service for observability and retries.
+    STR -->|"index event"| SRCH["Search Service\n(OpenSearch)\n🟠 Stateful"]
 
-See `docs/service-interactions.md` and `docs/running-mock-implementation.md`.
+    subgraph "Storage Backends"
+        S3["☁️ AWS S3\nData Lake"]
+        PG["🐘 PostgreSQL\nRelational"]
+        OS["🔍 OpenSearch\nSemantic Search"]
+    end
 
-## Triggers
+    STR --> S3 & PG
+    SRCH --> OS
+```
 
-- API-first: start jobs and workflows via REST
-- Scheduled: cron via Airflow/MWAA
-- Event-driven: EventBridge (e.g., on extraction complete)
+### Stateless vs Stateful
 
-## Deployment
+| Service | Type | Why |
+|---|---|---|
+| Configuration Service | 🔵 Stateless | reads YAML from S3, no own DB |
+| Transformation Service | 🔵 Stateless | Spark jobs, externalized state |
+| Extraction Service | 🟠 Stateful | owns job state (in-progress, failed) |
+| Storage Service | 🟠 Stateful | owns data routing + write guarantees |
+| Workflow Service | 🟠 Stateful | Airflow tracks DAG runs |
+| Search Service | 🟠 Stateful | owns OpenSearch indices |
 
-- Local: docker-compose brings up all services with health checks
-- AWS: Terraform provisions VPC, ECS, RDS, OpenSearch, S3, EventBridge; containers deployed to ECS on EC2
+---
 
-## Why these choices
+## 🚀 Quick Start (Local)
 
-- REST + FastAPI: widely adopted, fast to develop, strong typing
-- YAML configs: human-readable, comment-friendly, standard in 2025
-- Terraform: most widely used multi-cloud IaC, simple module reuse
-- ECS on EC2: cost control and predictable performance for long-running services
-- OpenSearch + Postgres + S3: balanced trio for search, relational needs, and lake storage
+```bash
+git clone https://github.com/ahmadalsharef994/decentralized_modern_data_architecture.git
+cd decentralized_modern_data_architecture
 
-## Getting Started
+docker-compose up --build
+```
 
-### Prerequisites
+All services start with health checks. See `docs/running-mock-implementation.md` for a walkthrough.
 
-- Docker
-- Python 3.11+
-- AWS CLI
-- Terraform
+### Trigger a workflow via API
 
-### Setup
+```bash
+# Start an extraction + transform + store workflow
+curl -X POST http://localhost:8000/workflows \
+  -H "Content-Type: application/json" \
+  -d '{"source": "my-data-source", "pipeline": ["extract", "transform", "store"]}'
+```
 
-1. Clone the repository
-2. Set up AWS credentials
-3. Run `terraform init` in the infrastructure directory
-4. Deploy infrastructure with `terraform apply`
-5. Build and deploy services following the README in each service directory
+---
 
-## Project Structure
+## ☁️ AWS Production Deployment
+
+```bash
+cd infrastructure
+terraform init
+terraform apply
+```
+
+Provisions: VPC, ECS on EC2, RDS PostgreSQL, Amazon OpenSearch, S3, EventBridge, IAM roles.
+
+---
+
+## 📁 Project Structure
 
 ```
-.
 ├── services/
-│   ├── extraction-service/     # Data collection service (stateful)
-│   ├── transformation-service/ # Data processing with Spark (stateless)
-│   ├── storage-service/        # Data persistence management (stateful)
-│   ├── workflow-service/       # Orchestration with Airflow (stateful)
-│   ├── configuration-service/  # Configuration management (stateless)
-│   └── search-service/         # Semantic search capabilities (stateful)
-├── infrastructure/             # Terraform IaC
-├── shared/                     # Shared libraries and utilities
-└── docs/                       # Documentation
+│   ├── extraction-service/      # Data collection (stateful)
+│   ├── transformation-service/  # Spark processing (stateless)
+│   ├── storage-service/         # Data persistence routing (stateful)
+│   ├── workflow-service/        # Airflow DAG orchestration (stateful)
+│   ├── configuration-service/   # YAML config management (stateless)
+│   └── search-service/          # Semantic search via OpenSearch (stateful)
+├── infrastructure/              # Terraform IaC
+├── shared/                      # Shared libraries + schemas
+└── docs/
+    ├── service-interactions.md
+    └── running-mock-implementation.md
 ```
 
-## Development
+---
 
-Each service can be developed and deployed independently. See individual service READMEs for specific instructions.
+## 🛠️ Tech Stack
 
-## Contributing
+| Layer | Technology |
+|---|---|
+| API | FastAPI (REST) |
+| Processing | Apache Spark |
+| Orchestration | Apache Airflow |
+| Search | Amazon OpenSearch |
+| Relational | PostgreSQL (AWS RDS) |
+| Object Storage | AWS S3 |
+| Events | AWS EventBridge |
+| Containers | AWS ECS on EC2 |
+| IaC | Terraform |
+| Local Dev | Docker Compose |
 
-Please follow the standard fork, branch, and pull request workflow.
+---
 
-## License
+## 🤝 Contributing
 
-[MIT](LICENSE)
+Each service can be developed independently. See the README in each service directory for setup.
 
+## 📄 License
 
-'''
-
-What “stateless” vs “stateful” means here
-
-Stateless: each request is independent; the service does not need its own durable DB to keep per-job/session state. It can scale horizontally without coordinating in-memory state. Any state is externalized (e.g., S3, Postgres, EventBridge, Airflow/Glue, Redis).
-Stateful: the service owns durable state (jobs, data, indices) required for correctness, so it needs a DB/storage and careful scaling/HA.
-'''
+MIT
