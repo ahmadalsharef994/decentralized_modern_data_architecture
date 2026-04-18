@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Terraform-IaC-purple?logo=terraform" alt="Terraform">
   <img src="https://img.shields.io/badge/docker-compose-blue?logo=docker" alt="Docker">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
+  <img src="https://github.com/ahmadalsharef994/decentralized_modern_data_architecture/actions/workflows/ci.yml/badge.svg" alt="CI">
 </p>
 
 A modern, **decentralized data extraction architecture** built with microservices — each service independently scalable, independently deployable. Covers the full pipeline from extraction through transformation, semantic search, and storage, with both local Docker Compose and production AWS (ECS + Terraform) deployment.
@@ -126,6 +127,19 @@ Provisions: VPC, ECS on EC2, RDS PostgreSQL, Amazon OpenSearch, S3, EventBridge,
 | Containers | AWS ECS on EC2 |
 | IaC | Terraform |
 | Local Dev | Docker Compose |
+
+---
+
+## 📋 Service Responsibilities
+
+| Service | Port | Responsibility |
+|---|---|---|
+| configuration-service | 8001 | Central config store — reads YAML configs from S3/local and serves them to other services |
+| extraction-service | 8002 | Pull raw data from external sources; tracks job state (in-progress, failed, done) |
+| transformation-service | 8003 | Clean + normalize + transform raw data using Spark-style processing |
+| storage-service | 8004 | Persist canonical data to PostgreSQL and S3; guarantees write correctness |
+| search-service | 8005 | Index transformed records into OpenSearch; serves semantic query interface |
+| workflow-service | 8006 | Orchestrate the full pipeline — triggers each service in order and monitors progress |
 
 ---
 
